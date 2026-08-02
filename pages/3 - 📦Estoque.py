@@ -145,34 +145,34 @@ with tab1:
                     with col2:
                         
                         st.image(row['IMAGEM'], width=400)
-                        st.write(f"{row['DESCRICAO']}",anchor=False)
+                        st.write(f"{row['DESCRICAO']}")
                         
                     
                     with col3:
 
-                        st.subheader("SITUAÇÃO",anchor=False)
+                        st.subheader("SITUAÇÃO")
                         if row['ATIVO'] == 1:
-                            st.write("Ativo",anchor=False)
+                            st.write("Ativo")
                         else:
-                            st.write("Inativo",anchor=False)
+                            st.write("Inativo")
                         
                         st.divider()
                         
                         
-                        st.subheader("ESTOQUE",anchor=False)
+                        st.subheader("ESTOQUE")
                         df_qtd = df.query('SKU == @produto_filtro')
                         df_qtd = df_qtd["QTD"].sum()
                         st.write("",f'{df_qtd:,.0f}'.replace(',', 'X').replace('.', ',').replace('X', '.'))
                         
                         st.divider()
            
-                        st.subheader("SKU do Produto",anchor=False)
-                        st.write(f"{row['SKU']}",ancor=False)
+                        st.subheader("SKU do Produto")
+                        st.write(f"{row['SKU']}")
                         
                     
                         st.divider()
                         
-                        st.subheader("Localização",anchor=False)
+                        st.subheader("Localização")
                         st.write("A.01.01.01")
             else:
                 st.write("Nenhum produto encontrado.")
