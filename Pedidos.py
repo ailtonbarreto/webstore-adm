@@ -189,12 +189,14 @@ with tab2:
         )
     with col3:
         def update_pedido(filtro_pedido, novo_status):
-            host = 'gluttonously-bountiful-sloth.data-1.use1.public.io'
-            database = 'postgres'
-            user = 'postgres'
-            password = 'MeSaIkkB57YSOgLO'
+            host = 'ep-long-salad-aczix9aa-pooler.sa-east-1.aws.neon.tech'
+            database = 'webstore_b2b'
+            user = 'webstore_b2b_owner'
+            password = 'npg_iYEzyaTLg4f8'
             port = '5432'
-
+                
+                
+                
             try:
                 conn = psycopg2.connect(
                     host=host,
