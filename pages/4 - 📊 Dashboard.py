@@ -3,6 +3,7 @@ import pandas as pd
 import psycopg2
 import plotly_express as px
 import datetime
+import calendar
 
 
 st.set_page_config(page_title="ERP MODELO", page_icon="📊", layout="wide",initial_sidebar_state="collapsed")
@@ -77,42 +78,19 @@ def load_data():
 
 # ----------------------------------------------------------------------------------
 # ETL
-df = load_data()
-df['EMISSAO'] = pd.to_datetime(df['EMISSAO'])
-df["Ano"] = df["EMISSAO"].dt.year
-df["Mês"] = df["EMISSAO"].dt.month
-df["Dia"] = df["EMISSAO"].dt.day
-df = df.sort_values("Ano",ascending=False)
+@st.cache_resource
+def etl_data():
+    df = load_data()
+    df['EMISSAO'] = pd.to_datetime(df['EMISSAO'])
+    df["Ano"] = df["EMISSAO"].dt.year
+    df["Mês"] = df["EMISSAO"].dt.month
+    df["Dia"] = df["EMISSAO"].dt.day
+    df = df.sort_values("Ano",ascending=False)
+    return df
 
-
-
-def determinar_mês(valor):
-    meses = {
-        1: "Jan",
-        2: "Fev",
-        3: "Mar",
-        4: "Abr",
-        5: "Mai",
-        6: "Jun",
-        7: "Jul",
-        8: "Ago",
-        9: "Set",
-        10: "Out",
-        11: "Nov",
-        12: "Dez"
-    }
-    return meses.get(valor)
-
-
-df["Mês"] = df["Mês"].apply(determinar_mês)
-
-
+df = etl_data()
 mes = datetime.datetime.now().month
-
-
 meses = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"]
-
-mes_atual = determinar_mês(mes)
 # ----------------------------------------------------------------------------------
 # filtros dash
 
@@ -124,27 +102,87 @@ with card7:
     filtro_mes = st.selectbox("Mês",meses,index=mes-1)
         
 
-df_filtrado = df.query('Ano == @filtro_ano & Mês == @filtro_mes')
+@st.cache_data
+def load_dashboard_data(ano, mes):
+    df_filtrado = etl_data()
+    df_filtrado = df_filtrado.loc[
+        (df_filtrado["Ano"] == ano) & (df_filtrado["Mês"] == mes)
+    ].copy()
+    df_filtrado["TOTAL"] = df_filtrado["QTD"] * df_filtrado["VR_UNIT"]
 
-df_filtrado["TOTAL"] = df_filtrado["QTD"] * df_filtrado["VR_UNIT"]
+    qtd_pedidos = df_filtrado["PEDIDO"].nunique()
+    total = df_filtrado["TOTAL"].sum()
+    ticket_medio = total / qtd_pedidos if qtd_pedidos else 0
+    qtd_clientes = df_filtrado["CLIENTE"].nunique()
+
+    dias_no_mes = calendar.monthrange(int(ano), int(mes))[1]
+    df_linha = (
+        df_filtrado.groupby("Dia")["TOTAL"]
+        .sum()
+        .reindex(range(1, dias_no_mes + 1), fill_value=0)
+        .rename_axis("Dia")
+        .reset_index(name="TOTAL")
+    )
+    df_categoria = df_filtrado.groupby("CATEGORIA")["TOTAL"].sum().reset_index()
+    df_categoria = df_categoria.sort_values(by="TOTAL", ascending=True)
+
+    df_tb = df_filtrado.groupby(["CLIENTE", "REP"])["TOTAL"].sum().reset_index()
+    df_tb = df_tb.sort_values(by="TOTAL", ascending=False)
+    df_tb["TOTAL"] = df_tb["TOTAL"].apply(lambda x: f'R$ {x:,.2f}')
+
+    df_produto = df_filtrado.groupby("DESCRICAO")["QTD"].sum().reset_index()
+    df_produto = df_produto.sort_values(by="QTD", ascending=False)
+
+    graficocolunas = px.bar(
+        df_linha, x="Dia", y="TOTAL", color_discrete_sequence=["#0B1548"]
+    )
+    graficocolunas.update_yaxes(showgrid=False, visible=True, title="")
+    graficocolunas.update_xaxes(
+        tickmode="linear", tick0=1, dtick=1, automargin=True
+    )
+    graficocolunas.update_traces(showlegend=False)
+    graficocolunas.layout.xaxis.fixedrange = True
+    graficocolunas.layout.yaxis.fixedrange = True
+
+    grafico_barras = px.bar(
+        df_categoria,
+        x="TOTAL",
+        y="CATEGORIA",
+        orientation="h",
+        color_discrete_sequence=["#0B1548"],
+        text=df_categoria["TOTAL"].apply(lambda x: f'R$ {x:,.2f}'),
+    )
+    grafico_barras.update_yaxes(showgrid=False, visible=True, title="")
+    grafico_barras.update_traces(
+        showlegend=False,
+        textfont=dict(size=15, color="#555B7A"),
+        textposition="outside",
+    )
+    grafico_barras.layout.xaxis.fixedrange = True
+    grafico_barras.layout.yaxis.fixedrange = True
+
+    return (
+        qtd_pedidos,
+        total,
+        ticket_medio,
+        qtd_clientes,
+        graficocolunas,
+        grafico_barras,
+        df_tb,
+        df_produto,
+    )
 
 
-# ----------------------------------------------------------------------------------
-# kpis
-
-
-qtd_pedidos = df_filtrado["PEDIDO"].nunique()
-
-total = df_filtrado["TOTAL"].sum()
-
-ticket_medio = total / qtd_pedidos
-
-
-qtd_clientes = df_filtrado["CLIENTE"].nunique()
-qtd_pedido_cancelado = df_filtrado.query('STATUS == "CANCELADO"')
-qtd_pedido_cancelado = qtd_pedido_cancelado["PEDIDO"].nunique()
-
-tx_cancelamento = qtd_pedido_cancelado / qtd_pedidos * 100
+(
+    qtd_pedidos,
+    total,
+    ticket_medio,
+    qtd_clientes,
+    graficocolunas,
+    grafico_barras,
+    df_tb,
+    df_produto,
+) = load_dashboard_data(filtro_ano, meses.index(filtro_mes) + 1)
 
 
 # --------------------------------------------------------------------------------------
@@ -165,61 +203,6 @@ with card4:
 # with card5:
 #     st.metric("Tx Cancelamentos", f"🔴{tx_cancelamento:.2f}%")
         
-# --------------------------------------------------------------------------------------
-# graficos
-barras_cores = "0B1548"
-
-df_linha = df_filtrado.groupby("Dia")["TOTAL"].sum().reset_index()
-
-graficocolunas = px.bar(df_linha,x="Dia",y="TOTAL",color_discrete_sequence=["#0B1548"])
-graficocolunas.update_yaxes(showgrid=False)
-graficocolunas.update_traces(showlegend=False)
-graficocolunas.update_yaxes(showgrid=False,visible=True,title="")
-graficocolunas.layout.xaxis.fixedrange = True
-graficocolunas.layout.yaxis.fixedrange = True
-
-# --------------------------------------------------------------------------------------
-
-df_categoria = df_filtrado.groupby("CATEGORIA")["TOTAL"].sum().reset_index()
-df_categoria = df_categoria.sort_values(by="TOTAL",ascending=True)
-
-grafico_barras = px.bar(df_categoria, x="TOTAL",y="CATEGORIA",orientation="h",color_discrete_sequence=["#0B1548"],
-                        text=df_categoria["TOTAL"].apply(lambda x: f'R$ {x:,.2f}'))
-grafico_barras.update_yaxes(showgrid=False)
-grafico_barras.update_traces(showlegend=False,textfont=dict(size=15,color='#555B7A'),textposition="outside")
-grafico_barras.update_yaxes(showgrid=False,visible=True,title="")
-grafico_barras.layout.xaxis.fixedrange = True
-grafico_barras.layout.yaxis.fixedrange = True
-
-# ---------------------------------------------------------------------------------------------------------
-# tabela
-
-df_tb = df_filtrado.groupby(["CLIENTE","REP"])["TOTAL"].sum().reset_index()
-df_tb = df_tb.sort_values(by="TOTAL",ascending=False)
-df_tb["TOTAL"] = df_tb["TOTAL"].apply(lambda x: f'R$ {x:,.2f}')
-
-
-
-# ---------------------------------------------------------------------------------------------------------
-# grafico de dispersao
-
-df_dispersao = df_filtrado.groupby("CLIENTE")["TOTAL"].sum().reset_index()
-
-
-dispersao_chart = px.scatter(df_dispersao,x="TOTAL",y="CLIENTE",size="TOTAL",color="CLIENTE")
-
-dispersao_chart.update_yaxes(showgrid=False,visible=False,title="")
-dispersao_chart.layout.xaxis.fixedrange = True
-dispersao_chart.layout.yaxis.fixedrange = True
-
-
-
-# ---------------------------------------------------------------------------------------------------------
-# ranking produtos
-df_produto = df_filtrado.groupby("DESCRICAO")["QTD"].sum().reset_index()
-df_produto = df_produto.sort_values(by="QTD",ascending=False)
-
-
 # ---------------------------------------------------------------------------------------------------------
 #GRAFICOS
 
@@ -274,5 +257,3 @@ style4 = """
     </style>
 """
 st.markdown(style4, unsafe_allow_html=True)
-
-

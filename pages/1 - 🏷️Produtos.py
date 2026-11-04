@@ -169,76 +169,93 @@ with tab2:
 # ---------------------------------------------------------------------------------------------------
 # EDITAR STATUS DO PRODUTO CADASTRADO
 
-def editar_produto(status_produtos, sku_produto):
-    
-    try:
+def editar_produtos(alteracoes):
+    conn = None
+    cursor = None
 
+    try:
         conn = psycopg2.connect(
-            host = 'ep-long-salad-aczix9aa-pooler.sa-east-1.aws.neon.tech',
-            database = 'webstore_b2b',
-            user = 'webstore_b2b_owner',
-            password = 'npg_iYEzyaTLg4f8',
-            port = '5432'
+            host='ep-long-salad-aczix9aa-pooler.sa-east-1.aws.neon.tech',
+            database='webstore_b2b',
+            user='webstore_b2b_owner',
+            password='npg_iYEzyaTLg4f8',
+            port='5432'
         )
         cursor = conn.cursor()
-
-        update_query = """
+        cursor.executemany(
+            """
             UPDATE public.tb_produto
             SET "ATIVO" = %s
             WHERE "SKU" = %s;
-        """
-        cursor.execute(update_query, (status_produtos, sku_produto))
+            """,
+            alteracoes,
+        )
         conn.commit()
-
-        st.success("Produto atualizado com sucesso!")
-
+        return True
     except psycopg2.Error as e:
-        st.error(f"Ocorreu um erro ao editar o produto: {e}")
-
+        if conn:
+            conn.rollback()
+        st.error(f"Ocorreu um erro ao editar os produtos: {e}")
+        return False
     finally:
-      
         if cursor:
             cursor.close()
         if conn:
             conn.close()
 
 with tab3:
- 
-    cola, colb = st.columns(2)
-    colc, = st.columns(1)
-    cold, = st.columns(1)
+    coluna1, = st.columns(1)
+    if st.session_state.pop("produto_status_saved", False):
+        st.success("Produtos atualizados com sucesso!")
 
-    with cola:
-        sku_produto = st.text_input("SKU do Produto").upper()
+    with coluna1:
+        situacao_filtro = st.selectbox(
+            "Filtrar situação",
+            ["Todos", "Ativos", "Inativos"],
+        )
+    df_status = df.drop(columns=["IMAGEM"]).copy()
+    df_status["ATIVO"] = df_status["ATIVO"].astype(bool)
+    if situacao_filtro == "Ativos":
+        df_status = df_status.loc[df_status["ATIVO"]]
+    elif situacao_filtro == "Inativos":
+        df_status = df_status.loc[~df_status["ATIVO"]]
 
-    with colb:
-        situacao = st.selectbox("Situação", ["Ativo", "Inativo"])
-
-
-    status_produtos = 1 if situacao == "Ativo" else 0
+    with coluna1:
+        df_status = df_status.rename(columns={"ATIVO": "Ativo"})
+        editor_key = f"produtos_status_editor_{situacao_filtro}"
+        df_editado = st.data_editor(
+            df_status,
+            column_config={
+                "Ativo": st.column_config.CheckboxColumn(
+                    "Ativo",
+                    help="Marque para ativar o produto ou desmarque para inativar.",
+                    default=False,
+                )
+            },
+            disabled=[coluna for coluna in df_status.columns if coluna != "Ativo"],
+            use_container_width=True,
+            hide_index=True,
+            key=editor_key,
+        )
     
-    df_status = df.query('SKU == @sku_produto')
-    df_status = df_status[["PARENT","DESCRICAO","CATEGORIA","ATIVO"]]
-    
-
-    with colc:
-        if df_status.empty:
-            st.error("Nenhum Produto Encontrado.")
-        else:
-            st.dataframe(df_status,use_container_width=True,hide_index=True)
-
-    with colc:
         if st.button("💾 Salvar Edição"):
-            if sku_produto:
-                editar_produto(status_produtos, sku_produto)
-                st.cache_data.clear()
-            else:
-                st.warning("Por favor, insira o SKU do produto.")
+            status_original = df.set_index("SKU")["ATIVO"].astype(bool)
+            alteracoes = [
+                (int(ativo), sku)
+                for sku, ativo in df_editado[["SKU", "Ativo"]].itertuples(
+                    index=False, name=None
+                )
+                if bool(ativo) != status_original.loc[sku]
+            ]
 
-    with cold:
-        st.subheader("Produtos",anchor=False)
-        df = df.drop(columns = "IMAGEM")
-        st.dataframe(df,use_container_width=True,hide_index=True)
+            if not alteracoes:
+                st.info("Nenhuma alteração para salvar.")
+            elif editar_produtos(alteracoes):
+                st.cache_data.clear()
+                st.session_state["produto_status_saved"] = True
+                if editor_key in st.session_state:
+                    del st.session_state[editor_key]
+                st.rerun()
 # ---------------------------------------------------------------------------------------------------
 # FUNCAO CADASTRAR VARIACAO
     def insert_variacao(parent, sku, descricao, categoria, vr_unit):
@@ -330,4 +347,3 @@ style2 = """
     </style>
 """
 st.markdown(style2, unsafe_allow_html=True)
-
