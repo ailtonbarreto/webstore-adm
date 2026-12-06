@@ -185,7 +185,7 @@ with tab2:
     with col2:
         novo_status = st.selectbox(
             "Status",
-            ["AGUARDANDO APROVAÇÃO", "AGUARDANDO PAGAMENTO","SEPARADO" ,"EM SEPARAÇÃO","SEPARADO","CONCLUIDO","CANCELADO"]
+            ["AGUARDANDO APROVAÇÃO", "AGUARDANDO PAGAMENTO","EM SEPARAÇÃO","SEPARADO","CONCLUIDO","CANCELADO"]
         )
     with col3:
         def update_pedido(filtro_pedido, novo_status):
