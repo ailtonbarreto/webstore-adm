@@ -133,8 +133,8 @@ with tab1:
     qtd_pedido_concluido = df_filtrado_ped.query('STATUS == "CONCLUIDO"')
     qtd_pedido_concluido = qtd_pedido_concluido["PEDIDO"].nunique()
 
-    qtd_pedido_planejados = df_filtrado_ped.query('STATUS == "PLANEJADO"')
-    qtd_pedido_planejados = qtd_pedido_planejados["PEDIDO"].nunique()
+    qtd_pedido_separados = df_filtrado_ped.query('STATUS == "SEPARADOS"')
+    qtd_pedido_separados = qtd_pedido_separados["PEDIDO"].nunique()
 
 
     qtd_pedido_aguardando_conf = df_filtrado_ped.query('STATUS == "AGUARDANDO APROVAÇÃO"')
@@ -158,7 +158,7 @@ with tab1:
     with cardpd3:
         st.metric("Pagamento Em Aberto",f"🔵{qtd_pg_aberto:,.0f}".replace(',', 'X').replace('.', ',').replace('X', '.'))    
     with cardpd4:
-        st.metric("Planejados",f"🟣{qtd_pedido_planejados:,.0f}".replace(',', 'X').replace('.', ',').replace('X', '.'))
+        st.metric("Separados",f"🟣{qtd_pedido_separados:,.0f}".replace(',', 'X').replace('.', ',').replace('X', '.'))
     with cardpd5:
         st.metric("Cancelados",f"🔴{total_cancelado:,.0f}".replace(',', 'X').replace('.', ',').replace('X', '.')) 
 
@@ -185,7 +185,7 @@ with tab2:
     with col2:
         novo_status = st.selectbox(
             "Status",
-            ["AGUARDANDO APROVAÇÃO", "AGUARDANDO PAGAMENTO","PLANEJADO" ,"EM SEPARAÇÃO","SEPARADO","CONCLUIDO","CANCELADO"]
+            ["AGUARDANDO APROVAÇÃO", "AGUARDANDO PAGAMENTO","SEPARADO" ,"EM SEPARAÇÃO","SEPARADO","CONCLUIDO","CANCELADO"]
         )
     with col3:
         def update_pedido(filtro_pedido, novo_status):
