@@ -133,7 +133,7 @@ with tab1:
     qtd_pedido_concluido = df_filtrado_ped.query('STATUS == "CONCLUIDO"')
     qtd_pedido_concluido = qtd_pedido_concluido["PEDIDO"].nunique()
 
-    qtd_pedido_separados = df_filtrado_ped.query('STATUS == "SEPARADOS"')
+    qtd_pedido_separados = df_filtrado_ped.query('STATUS == "SEPARADO"')
     qtd_pedido_separados = qtd_pedido_separados["PEDIDO"].nunique()
 
 
